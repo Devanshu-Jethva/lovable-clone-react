@@ -29,6 +29,7 @@ export function ProjectView() {
   const [isStreaming, setIsStreaming] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>("preview");
   const [updatedFiles, setUpdatedFiles] = useState<Map<string, string>>(new Map());
+  const [fileTreeRefreshKey, setFileTreeRefreshKey] = useState(0);
   const [isLoadingHistory, setIsLoadingHistory] = useState(true);
   const [runtimeError, setRuntimeError] = useState<RuntimeError | null>(null);
   const [project, setProject] = useState<ProjectResponse | null>(null);
@@ -40,11 +41,14 @@ export function ProjectView() {
   // Track edited files for current streaming response
   const currentEditedFilesRef = useRef<string[]>([]);
 
-  // Check authentication
+  // Check authentication and listen for token expiry
   useEffect(() => {
     if (!isAuthenticated()) {
       navigate("/login");
     }
+    const handleAuthExpired = () => navigate("/login");
+    window.addEventListener("auth:expired", handleAuthExpired);
+    return () => window.removeEventListener("auth:expired", handleAuthExpired);
   }, [navigate]);
 
   // Load chat history on mount
@@ -159,6 +163,8 @@ export function ProjectView() {
           )
         );
         setIsStreaming(false);
+        // Refresh file tree after short delay to allow Kafka consumer in workspace-service to persist files
+        setTimeout(() => setFileTreeRefreshKey((k) => k + 1), 1500);
       },
       (error) => {
         // Handle error
@@ -438,7 +444,7 @@ Please analyze this error and fix the code to resolve it.`;
             <div className="h-full">
               <div className="h-full relative">
                 <div className={cn("h-full absolute inset-0", viewMode !== "code" && "hidden")}>
-                  <CodePanel projectId={projectId} updatedFiles={updatedFiles} />
+                  <CodePanel projectId={projectId} updatedFiles={updatedFiles} refreshTrigger={fileTreeRefreshKey} />
                 </div>
                 <div className={cn("h-full absolute inset-0", viewMode !== "preview" && "hidden")}>
                   <PreviewPanel

@@ -1,10 +1,10 @@
 import { useMemo } from 'react';
 import { ChatEvent, ChatEventType } from '@/lib/types';
 
-// Regex to capture the three specific tags we support
+// Regex to capture the tags emitted by intelligence-service LlmResponseParser / PromptUtils
 // Matches: <tag attributes>content</tag>
 // Note: This regex is designed to be lenient for streaming (doesn't require strict closing for the last item)
-const PARSE_REGEX = /<(tool|message|file)(?:[^>]*)>([\s\S]*?)(?:<\/\1>|$)/gi;
+const PARSE_REGEX = /<(tool|read-file-tool|message|file)(?:[^>]*)>([\s\S]*?)(?:<\/\1>|$)/gi;
 const ATTR_REGEX = /(?:path|args)="([^"]+)"/i;
 
 export const useStreamParser = (streamBuffer: string) => {
@@ -29,7 +29,7 @@ export const useStreamParser = (streamBuffer: string) => {
       let filePath: string | undefined;
       let metadata: string | undefined;
 
-      if (typeStr === 'tool') {
+      if (typeStr === 'tool' || typeStr === 'read-file-tool') {
         type = ChatEventType.TOOL_LOG;
         metadata = attrValue;
       } else if (typeStr === 'file') {

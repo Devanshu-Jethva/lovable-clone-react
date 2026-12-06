@@ -1,12 +1,14 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { FileTree } from "./FileTree";
 import { CodeEditor } from "./CodeEditor";
 import { FileTabs } from "./FileTabs";
-import { api, FileNode, OPEN_TABS_KEY, ACTIVE_TAB_KEY } from "@/lib/api";
+import { api, buildFileTree, OPEN_TABS_KEY, ACTIVE_TAB_KEY } from "@/lib/api";
+import { FileNode } from "@/lib/types";
 
 interface CodePanelProps {
   projectId: string;
   updatedFiles: Map<string, string>;
+  refreshTrigger?: number;
 }
 
 // Helper to find a file by path in the tree
@@ -22,13 +24,35 @@ function findFileInTree(files: FileNode[], targetPath: string): boolean {
 const getTabsKey = (projectId: string) => `${OPEN_TABS_KEY}_${projectId}`;
 const getActiveTabKey = (projectId: string) => `${ACTIVE_TAB_KEY}_${projectId}`;
 
-export function CodePanel({ projectId, updatedFiles }: CodePanelProps) {
+export function CodePanel({ projectId, updatedFiles, refreshTrigger = 0 }: CodePanelProps) {
   const [files, setFiles] = useState<FileNode[]>([]);
   const [openTabs, setOpenTabs] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState<string | null>(null);
   const [fileContent, setFileContent] = useState<string>("");
   const [isLoadingTree, setIsLoadingTree] = useState(true);
   const [isLoadingFile, setIsLoadingFile] = useState(false);
+
+  // Collect all paths from tree + updatedFiles so newly generated files appear immediately
+  const mergedFiles = useMemo(() => {
+    if (updatedFiles.size === 0) return files;
+    const pathSet = new Set<string>();
+    const collect = (nodes: FileNode[]) => {
+      for (const n of nodes) {
+        if (n.type === "file") pathSet.add(n.path);
+        if (n.children) collect(n.children);
+      }
+    };
+    collect(files);
+    let hasNew = false;
+    for (const p of updatedFiles.keys()) {
+      if (!pathSet.has(p)) {
+        pathSet.add(p);
+        hasNew = true;
+      }
+    }
+    if (!hasNew) return files;
+    return buildFileTree(Array.from(pathSet).map((path) => ({ path })));
+  }, [files, updatedFiles]);
 
   // Load tabs from localStorage
   useEffect(() => {
@@ -67,10 +91,10 @@ export function CodePanel({ projectId, updatedFiles }: CodePanelProps) {
     }
   }, [activeTab, projectId]);
 
-  // Load file tree
+  // Load file tree (and re-fetch when refreshTrigger increments after AI finishes)
   useEffect(() => {
     const loadFiles = async () => {
-      setIsLoadingTree(true);
+      if (refreshTrigger === 0) setIsLoadingTree(true);
       try {
         const res = await api.getFiles(projectId);
         const fileTree = res.data || [];
@@ -78,7 +102,7 @@ export function CodePanel({ projectId, updatedFiles }: CodePanelProps) {
         
         // If no tabs are open, default to pages/Index.tsx
         if (openTabs.length === 0) {
-          const defaultPaths = ["src/pages/Index.tsx", "pages/Index.tsx"];
+          const defaultPaths = ["src/pages/Index.tsx", "pages/Index.tsx", "src/App.tsx", "src/App.jsx"];
           for (const defaultPath of defaultPaths) {
             if (findFileInTree(fileTree, defaultPath)) {
               setOpenTabs([defaultPath]);
@@ -95,7 +119,7 @@ export function CodePanel({ projectId, updatedFiles }: CodePanelProps) {
     };
 
     loadFiles();
-  }, [projectId]);
+  }, [projectId, refreshTrigger]);
 
   // Load file content when active tab changes
   useEffect(() => {
@@ -168,7 +192,7 @@ export function CodePanel({ projectId, updatedFiles }: CodePanelProps) {
           <span className="text-sm font-medium">Files</span>
         </div>
         <FileTree
-          files={files}
+          files={mergedFiles}
           selectedPath={activeTab}
           onSelectFile={handleSelectFile}
           isLoading={isLoadingTree}

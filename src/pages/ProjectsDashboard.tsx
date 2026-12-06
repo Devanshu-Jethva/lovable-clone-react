@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { api, removeAuthToken, removeUserInfo, getUserInfo } from "@/lib/api";
+import { api, isAuthenticated, removeAuthToken, removeUserInfo, getUserInfo } from "@/lib/api";
 import { ProjectSummaryResponse } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
 import { generateGradient, cn } from "@/lib/utils";
@@ -28,8 +28,15 @@ export function ProjectsDashboard() {
     const [renameName, setRenameName] = useState("");
 
     useEffect(() => {
+        if (!isAuthenticated()) {
+            navigate("/login");
+            return;
+        }
+        const handleAuthExpired = () => navigate("/login");
+        window.addEventListener("auth:expired", handleAuthExpired);
         fetchProjects();
-    }, []);
+        return () => window.removeEventListener("auth:expired", handleAuthExpired);
+    }, [navigate]);
 
     const fetchProjects = async () => {
         try {

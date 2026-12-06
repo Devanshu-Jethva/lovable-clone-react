@@ -13,20 +13,26 @@ interface PreviewPanelProps {
   onFix: (error: RuntimeError) => void;
 }
 
+const getPreviewUrlKey = (projectId: string) => `${PREVIEW_URL_KEY}_${projectId}`;
+
 export function PreviewPanel({ projectId, runtimeError, onDismiss, onFix }: PreviewPanelProps) {
   const [previewUrl, setPreviewUrl] = useState<string | null>(() => {
-    // Load from localStorage on mount
-    return localStorage.getItem(PREVIEW_URL_KEY);
+    return localStorage.getItem(getPreviewUrlKey(projectId));
   });
   const [isDeploying, setIsDeploying] = useState(false);
   const { toast } = useToast();
 
+  // Sync previewUrl when projectId changes
+  useEffect(() => {
+    setPreviewUrl(localStorage.getItem(getPreviewUrlKey(projectId)));
+  }, [projectId]);
+
   // Store previewUrl in localStorage when it changes
   useEffect(() => {
     if (previewUrl) {
-      localStorage.setItem(PREVIEW_URL_KEY, previewUrl);
+      localStorage.setItem(getPreviewUrlKey(projectId), previewUrl);
     }
-  }, [previewUrl]);
+  }, [previewUrl, projectId]);
 
   const handleDeploy = async () => {
     setIsDeploying(true);

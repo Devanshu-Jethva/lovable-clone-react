@@ -36,7 +36,7 @@ export function LoginModal() {
       }
       toast({
         title: "Welcome back!",
-        description: "Successfully logged in",
+        description: response.message || "Successfully logged in",
       });
       navigate("/projects");
     } catch (error) {

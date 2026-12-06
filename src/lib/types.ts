@@ -7,6 +7,17 @@ export interface UserProfileDTO {
   id: number;
   username: string;
   name: string;
+  deletedAt?: string | null;
+}
+
+export interface UsersDTO {
+  id: number;
+  username: string;
+  name: string;
+}
+
+export interface UsersListDTO {
+  userProfileDTOs: UserProfileDTO[];
 }
 
 export interface AuthResponseDTO {
@@ -66,7 +77,7 @@ export interface ProjectSummaryResponse {
   name: string;
   description?: string;
   thumbnailUrl?: string; // Optional URL for project thumbnail
-  role?: ProjectRole; // Added to show user's role in the project list
+  role?: ProjectRole; // Optional user role if provided
   createdAt: string;
   updatedAt?: string;
 }
@@ -75,7 +86,7 @@ export interface ProjectResponse {
   id: number;
   name: string;
   description?: string;
-  role?: ProjectRole; // Added to check user's permission in the project
+  role?: ProjectRole; // Optional user role if provided
   createdAt: string;
   updatedAt?: string;
 }
@@ -89,12 +100,13 @@ export interface ProjectRequest {
 export type ProjectRole = 'OWNER' | 'EDITOR' | 'VIEWER';
 
 export interface ProjectMember {
-  userId: number; // Changed to number based on schema
-  username: string; // The email/username
+  userId: number;
+  username: string; // Email/username
   name?: string;
   role: ProjectRole;
   projectRole?: ProjectRole;
   invitedAt?: string;
+  projectId?: number;
 }
 
 export interface InviteMemberRequest {
@@ -116,7 +128,32 @@ export interface AuthResponse {
   user?: UserProfileDTO;
 }
 
-// Generalized ApiResponse matching backend com.devanshu.lovableclone.dto.ApiResponse<T>
+export interface PlanResponseDTO {
+  id: number;
+  name: string;
+  maxProjects: number;
+  maxTokensPerDay: number;
+  maxPreviews: number;
+  unlimitedAi: boolean;
+  price: number;
+  active: boolean;
+}
+
+export interface SubscriptionResponseDTO {
+  planResponseDTO: PlanResponseDTO;
+  status: string;
+  endDate?: string;
+  tokenUsed?: number;
+}
+
+export interface TodayUsageResponseDTO {
+  tokenLimit: number;
+  tokenUsed: number;
+  previewRunning: number;
+  previewLimit: number;
+}
+
+// Generalized ApiResponse matching common-lib com.devanshu.distributedlovable.commonlib.dto.ApiResponse<T>
 export interface ApiResponse<T = any> {
   message?: string;
   data: T;
@@ -128,14 +165,14 @@ export interface ApiResponse<T = any> {
   pageSize?: number;
 }
 
-// FieldError matching backend com.devanshu.lovableclone.exceptions.FieldError
+// FieldError matching common-lib com.devanshu.distributedlovable.commonlib.exceptions.FieldError
 export interface FieldError {
   field: string;
   message: string;
   rejectedValue?: any;
 }
 
-// ErrorResponse matching backend com.devanshu.lovableclone.exceptions.ErrorResponse
+// ErrorResponse matching gateway and common-lib ErrorResponse
 export interface ApiErrorResponse {
   errorCode?: string;
   message?: string;
@@ -153,20 +190,6 @@ export interface ChatHistoryResponseDTO {
     createdAt?: string;
   }[];
 }
-
-export interface ProjectFileListDTO {
-  path: string;
-}
-
-export interface FileTreeResponse {
-  files: ProjectFileListDTO[];
-}
-
-export interface ProjectFileDetailDTO {
-  path: string;
-  content: string;
-}
-
 
 export interface ProjectFileListDTO {
   path: string;
